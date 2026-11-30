@@ -71,7 +71,7 @@ python src/plots.py --runs ../nutriscan/runs
   - A: photo only
   - B: photo + depth as a 4th input channel
   - B+: separate photo and depth branches, merged at the end
-- **Training:** 3 models × 2 settings × 3 seeds = 18 runs on the HPC.
+- **Training:** 3 models × 2 settings × 3 seeds = 18 runs on the HPC, for each held-out food (fruit, then egg).
 - **Evaluation:** We measure how much worse each model gets on unseen fruit (the "gap") and whether depth makes the gap smaller. We also split the calorie error into portion (mass) and food type (calories per gram). All results have 95% confidence intervals.
 
 ### 2. Findings
@@ -81,8 +81,13 @@ python src/plots.py --runs ../nutriscan/runs
 3. **The gap comes from food type (RQ2).** On new food, the model mainly fails to tell calories per gram. This error is about twice the portion error, and depth cannot fix it.
 4. **Depth helps portion size, if fused well.** B+ lowers mass error by about 2 to 3 points on seen and unseen fruit. B (depth as a 4th channel) hurts food recognition instead.
 5. **Phase 2 is not needed.** If real depth does not help on unseen food, depth estimated from a photo is unlikely to.
+6. **The findings hold for a second food (egg).** We repeated the experiment with egg as the held-out food. The gap is larger (calorie error +14.4 points for the photo-only model), depth again does not shrink it, and food-type error is again the main cause (about 2.5 times the portion error). Depth improves mass estimates even more here (B+: 4.2 points better on unseen egg). The test set is smaller (73 plates), so confidence intervals are wider.
+
+| Held-out food | Test plates | Calorie gap, A | Depth effect, A vs B+ | Food-type gap / portion gap |
+|---|---|---|---|---|
+| Fruit | 165 | +8.9 | -0.9 [-3.3, 1.8] | 0.16 / 0.07 |
+| Egg | 73 | +14.4 | +1.1 [-0.9, 3.0] | 0.21 / 0.09 |
 
 ### 3. Next Steps
-1. Write the final report (results already drafted).
+1. Write the final report (results for fruit and egg already drafted).
 2. Prepare the presentation with our figures.
-3. Optional: repeat the experiment with another food (e.g., eggs).
