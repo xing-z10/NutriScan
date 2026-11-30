@@ -2,7 +2,7 @@
 
 For each dish:
   RGB    640x480 -> centre crop 480x480 -> resize to SIZE x SIZE (uint8)
-  depth  640x480 -> fix units -> mark 0, 65535 and readings outside 10 cm-1 m invalid
+  depth  640x480 -> fix units -> mark 0, 65535 and readings outside 10-50 cm invalid
          -> fill invalid pixels from the nearest valid one -> same crop/resize
          stored as uint16 in units of 0.1 mm (10000 = 1 m)
 
@@ -35,8 +35,9 @@ from scipy import ndimage
 LABELS = ["cal", "mass", "fat", "carb", "protein"]
 UNIT_SWITCH = 1000      # median valid depth below this => scan is in the 10x-smaller unit
 CROP = 480              # centre square crop of the 640x480 frame
-DEPTH_MIN, DEPTH_MAX = 1000, 10000   # 10 cm .. 1 m; the camera is ~36-41 cm above the table,
-                                     # so readings outside this are sensor errors -> treated as invalid
+DEPTH_MIN, DEPTH_MAX = 1000, 5000    # 10 cm .. 50 cm. The camera is ~36-41 cm above the table and
+                                     # the table edge is at most ~44 cm, so readings past 50 cm are
+                                     # off-table background or edge noise -> treated as invalid
 
 
 def centre_crop(a):
