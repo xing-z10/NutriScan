@@ -2,7 +2,7 @@
 
     python src/case_study.py --runs <.../nutriscan/runs> --data <.../nutriscan/processed>
 
-Uses the UNSEEN-setting predictions (seed-averaged) on the held-out fruit test set.
+Uses the UNSEEN-setting predictions (seed-averaged) on the held-out test set of the chosen category.
 Picks, by calorie error:
   depth_helped   A is much worse than the best depth model
   depth_hurt     the best depth model is worse than A

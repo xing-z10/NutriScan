@@ -214,7 +214,7 @@ def main():
         if "A" in gaps_boot:
             a = gaps[(gaps.model == "A") & (gaps.metric == "cal_pct")].iloc[0]
             verdict = "PASS" if a.excludes_zero and a.gap > 0 else "NOT CLEAR"
-            print(f"\nCheck (A is worse on unseen fruit, calorie % error): {verdict}")
+            print(f"\nCheck (A is worse on unseen {args.category}, calorie % error): {verdict}")
     if len(effects):
         print("\n== Depth effect = gap(A) - gap(depth model) (positive: depth shrinks the gap) ==")
         for r in effects[effects.metric.isin(show)].itertuples():
@@ -232,7 +232,7 @@ def main():
         if len(c):
             best = c.loc[c.improvement.idxmax()]
             trig = best.excludes_zero and best.improvement >= 2
-            print(f"\nPhase 2 trigger (a depth model beats A on unseen fruit by >= 2 pts calorie %"
+            print(f"\nPhase 2 trigger (a depth model beats A on unseen {args.category} by >= 2 pts calorie %"
                   f" with CI excluding 0): {'YES' if trig else 'NO'}"
                   f"  (best: {best['compare']}, {best.improvement:+.2f} [{best.ci_low:.2f}, {best.ci_high:.2f}])")
     print("\n* = 95% CI excludes 0")

@@ -57,7 +57,7 @@ def err_bars(ax, x, val, lo, hi, color, width, label=None):
     ax.errorbar(x, val, yerr=yerr, fmt="none", ecolor=INK, elinewidth=1.2, capsize=3, zorder=3)
 
 
-def fig_error(metrics, out):
+def fig_error(metrics, out, food="fruit"):
     ms = models_in(metrics)
     fig, axes = plt.subplots(1, 2, figsize=(9, 3.6))
     for ax, metric in zip(axes, ["cal_pct", "mass_pct"]):
@@ -65,7 +65,7 @@ def fig_error(metrics, out):
         for off, setting, color in [(-0.19, "seen", C1), (0.19, "unseen", C2)]:
             d = metrics[(metrics.metric == metric) & (metrics.setting == setting)].set_index("model").reindex(ms)
             err_bars(ax, x + off, d.value.values, d.ci_low.values, d.ci_high.values, color, 0.36,
-                     label=f"{setting.capitalize()} fruit")
+                     label=f"{setting.capitalize()} {food}")
             for xi, v in zip(x + off, d.value.values):
                 ax.text(xi, v / 2, f"{v:.1f}", ha="center", va="center", fontsize=8, color="white")
         ax.set_xticks(x, [MODEL_TICK[m] for m in ms], fontsize=9)
@@ -73,7 +73,7 @@ def fig_error(metrics, out):
         ax.margins(y=0.12)
     h, l = axes[0].get_legend_handles_labels()
     fig.legend(h, l, loc="upper right", ncol=2, bbox_to_anchor=(0.99, 0.99))
-    fig.suptitle("Test error on held-out fruit dishes (seed-averaged)", x=0.01, ha="left", fontsize=12)
+    fig.suptitle(f"Test error on held-out {food} dishes (seed-averaged)", x=0.01, ha="left", fontsize=12)
     fig.tight_layout(rect=(0, 0, 1, 0.93))
     fig.savefig(out / "fig1_error_seen_unseen.png", dpi=200)
     plt.close(fig)
@@ -95,7 +95,7 @@ def point_ci(ax, labels, val, lo, hi, color=NEUTRAL):
     ax.set_xlim(lo_lim, hi_lim + 0.22 * (hi_lim - lo_lim))      # room for the value labels
 
 
-def fig_gap(gaps, out):
+def fig_gap(gaps, out, food="fruit"):
     ms = models_in(gaps)
     fig, axes = plt.subplots(1, 2, figsize=(9, 1.6 + 0.6 * len(ms)), squeeze=False)
     for ax, metric in zip(axes[0], ["cal_pct", "mass_pct"]):
@@ -103,7 +103,7 @@ def fig_gap(gaps, out):
         point_ci(ax, [MODEL_NAME[m] for m in ms], d.gap.values, d.ci_low.values, d.ci_high.values)
         ax.set_title(f"Gap in {METRIC_LABEL[metric].lower()}")
         ax.set_xlabel("unseen - seen (percentage points)")
-    fig.suptitle("How much worse each model is on unseen fruit", x=0.01, ha="left", fontsize=12)
+    fig.suptitle(f"How much worse each model is on unseen {food}", x=0.01, ha="left", fontsize=12)
     fig.tight_layout()
     fig.savefig(out / "fig2_gap.png", dpi=200)
     plt.close(fig)
@@ -149,7 +149,7 @@ def fig_decomposition(gaps, out):
     plt.close(fig)
 
 
-def fig_comparisons(comps, out):
+def fig_comparisons(comps, out, food="fruit"):
     if comps.empty:
         print("  skip fig6: no depth model results yet")
         return
@@ -162,7 +162,7 @@ def fig_comparisons(comps, out):
             d = comps[(comps.metric == metric) & (comps.setting == setting)].set_index("compare").reindex(pairs)
             v, lo, hi = d.improvement.values, d.ci_low.values, d.ci_high.values
             ax.errorbar(v, y + off, xerr=np.vstack([v - lo, hi - v]), fmt="o", color=color, ecolor=color,
-                        elinewidth=2, capsize=3, markersize=7, label=f"{setting.capitalize()} fruit", zorder=3)
+                        elinewidth=2, capsize=3, markersize=7, label=f"{setting.capitalize()} {food}", zorder=3)
             for yi, vi, h in zip(y + off, v, hi):
                 ax.text(h, yi, f"  {vi:+.1f}", fontsize=8, color=INK, va="center")
         ax.axvline(0, color=MUTED, linewidth=1, linestyle="--", zorder=1)
@@ -233,16 +233,17 @@ def main():
     except pd.errors.EmptyDataError:          # only model A finished so far
         effects = pd.DataFrame()
 
-    fig_error(metrics, out)
+    food = args.category
+    fig_error(metrics, out, food)
     if not gaps.empty:
-        fig_gap(gaps, out)
+        fig_gap(gaps, out, food)
         fig_decomposition(gaps, out)
     fig_depth_effect(effects, out)
     try:
         comps = pd.read_csv(ev / "comparisons.csv")
     except (FileNotFoundError, pd.errors.EmptyDataError):
         comps = pd.DataFrame()
-    fig_comparisons(comps, out)
+    fig_comparisons(comps, out, food)
     fig_curves(args.runs, args.category, out)
     print(f"Saved figures to {out}:")
     for p in sorted(out.glob("*.png")):
