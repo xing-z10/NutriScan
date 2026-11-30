@@ -11,11 +11,11 @@
 #   models A=0 B=1 Bplus=2, settings unseen=0 seen=1, seeds 0..2
 #SBATCH --job-name=nutri-p1
 #SBATCH --partition=gpu
-#SBATCH --gres=gpu:1
+#SBATCH --gres=gpu:t4:1          # same GPU type for every run (fair comparison); ~6 s/epoch
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=24G
-#SBATCH --time=02:00:00
+#SBATCH --time=01:00:00
 #SBATCH --array=0-17%4
 #SBATCH --output=logs/%x_%A_%a.out
 
@@ -35,7 +35,7 @@ MODEL=${MODELS[$((ID / 6))]}
 SETTING=${SETTINGS[$(((ID / 3) % 2))]}
 SEED=$((ID % 3))
 
-module load anaconda3/2024.06
+module load anaconda3/2024.06 cuda/12.1.1
 source activate "$ENV"
 
 echo "task $ID: model=$MODEL setting=$SETTING seed=$SEED  host=$(hostname)"
