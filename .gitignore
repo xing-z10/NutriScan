@@ -36,3 +36,4 @@ logs/
 # Cluster results are synced into results/ with rsync and committed (no *.pt; those are ignored above)
 !results/runs/
 !results/**/*.png
+report/*_ZH.docx
