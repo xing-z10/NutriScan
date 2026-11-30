@@ -29,3 +29,6 @@ env/
 .DS_Store
 .vscode/
 .idea/
+
+# Slurm logs
+logs/
