@@ -61,3 +61,28 @@ sbatch --array=8-17 slurm/run_phase1.sh   # after the first batch, max 8 jobs su
 python src/evaluate.py --runs ../nutriscan/runs
 python src/plots.py --runs ../nutriscan/runs
 ```
+
+## Current Stage
+
+### 1. How We Did It
+- **Data:** Nutrition5k, about 3,500 cafeteria dishes. Each has an overhead photo, a depth image and weighed nutrition labels. We cleaned the data first: fixed depth units, removed broken files and zero labels, and grouped repeated scans of the same plate.
+- **Split:** We held out fruit. The *unseen* model never sees fruit in training; the *seen* model sees half of the fruit dishes. Both training sets are the same size, and both are tested on the same other half (286 scans). We split by plate, so no plate is in both training and testing.
+- **Models:** All three use an ImageNet-pretrained network to predict calories, mass, fat, carbs and protein.
+  - A: photo only
+  - B: photo + depth as a 4th input channel
+  - B+: separate photo and depth branches, merged at the end
+- **Training:** 3 models × 2 settings × 3 seeds = 18 runs on the HPC.
+- **Evaluation:** We measure how much worse each model gets on unseen fruit (the "gap") and whether depth makes the gap smaller. We also split the calorie error into portion (mass) and food type (calories per gram). All results have 95% confidence intervals.
+
+### 2. Findings
+**Depth makes the model more accurate, but it does not help it handle foods it has never seen.**
+1. **Unseen food is harder.** Without fruit in training, calorie error rises by about 9 to 11 points for every model (photo only: 18.4% → 27.4%).
+2. **Depth does not close the gap (RQ1).** Models with depth lose about the same accuracy on unseen fruit as the photo-only model.
+3. **The gap comes from food type (RQ2).** On new food, the model mainly fails to tell calories per gram. This error is about twice the portion error, and depth cannot fix it.
+4. **Depth helps portion size, if fused well.** B+ lowers mass error by about 2 to 3 points on seen and unseen fruit. B (depth as a 4th channel) hurts food recognition instead.
+5. **Phase 2 is not needed.** If real depth does not help on unseen food, depth estimated from a photo is unlikely to.
+
+### 3. Next Steps
+1. Write the final report (results already drafted).
+2. Prepare the presentation with our figures.
+3. Optional: repeat the experiment with another food (e.g., eggs).
