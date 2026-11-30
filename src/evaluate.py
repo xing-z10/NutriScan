@@ -15,6 +15,8 @@ the portion part (mass_log) and the food-type part (kcalpg_log). This is RQ2.
 
   gap[model]    = metric(unseen) - metric(seen)        how much worse on unseen food
   depth_effect  = gap[A] - gap[B or Bplus]             > 0: depth shrinks the gap (RQ1)
+  comparison    = metric(first) - metric(second), same setting
+                                                      > 0: second model is more accurate
 
 95% confidence intervals come from a paired bootstrap over plates: each
 resample draws test plates with replacement and keeps all scans of a drawn
@@ -176,11 +178,25 @@ def main():
                                      ci_low=lo, ci_high=hi, excludes_zero=not (lo <= 0 <= hi)))
     effects = pd.DataFrame(eff_rows)
 
+    # Direct comparison inside one setting: is the second model more accurate than the first?
+    cmp_rows = []
+    for first, second in [("A", "B"), ("A", "Bplus"), ("B", "Bplus")]:
+        for s in SETTINGS:
+            if (first, s) in point and (second, s) in point:
+                diff = boot[(first, s)] - boot[(second, s)]
+                for n in names:
+                    lo, hi = ci(diff[n])
+                    cmp_rows.append(dict(compare=f"{first} - {second}", setting=s, metric=n,
+                                         improvement=point[(first, s)][n] - point[(second, s)][n],
+                                         ci_low=lo, ci_high=hi, excludes_zero=not (lo <= 0 <= hi)))
+    comparisons = pd.DataFrame(cmp_rows)
+
     out = Path(args.out or Path(args.runs) / f"eval_{args.category}")
     out.mkdir(parents=True, exist_ok=True)
     table.to_csv(out / "metrics.csv", index=False)
     gaps.to_csv(out / "gaps.csv", index=False)
     effects.to_csv(out / "depth_effect.csv", index=False)
+    comparisons.to_csv(out / "comparisons.csv", index=False)
 
     pd.set_option("display.width", 140)
     show = ["cal_mae", "cal_pct", "mass_mae", "mass_pct", "mass_log", "kcalpg_log"]
@@ -204,12 +220,27 @@ def main():
         for r in effects[effects.metric.isin(show)].itertuples():
             star = " *" if r.excludes_zero else ""
             print(f"  {r.compare:9s} {r.metric:11s} {r.depth_effect:8.2f}  [{r.ci_low:7.2f}, {r.ci_high:7.2f}]{star}")
+    if len(comparisons):
+        print("\n== Direct comparison in the same setting = error(first) - error(second)"
+              " (positive: second model is more accurate) ==")
+        for r in comparisons[comparisons.metric.isin(show)].sort_values(["compare", "setting"]).itertuples():
+            star = " *" if r.excludes_zero else ""
+            print(f"  {r.compare:11s} {r.setting:7s} {r.metric:11s} {r.improvement:8.2f}"
+                  f"  [{r.ci_low:7.2f}, {r.ci_high:7.2f}]{star}")
+        c = comparisons[(comparisons.setting == "unseen") & (comparisons.metric == "cal_pct")
+                        & comparisons["compare"].isin(["A - B", "A - Bplus"])]
+        if len(c):
+            best = c.loc[c.improvement.idxmax()]
+            trig = best.excludes_zero and best.improvement >= 2
+            print(f"\nPhase 2 trigger (a depth model beats A on unseen fruit by >= 2 pts calorie %"
+                  f" with CI excluding 0): {'YES' if trig else 'NO'}"
+                  f"  (best: {best["compare"]}, {best.improvement:+.2f} [{best.ci_low:.2f}, {best.ci_high:.2f}])")
     print("\n* = 95% CI excludes 0")
     (out / "info.json").write_text(json.dumps(
         {"runs": {f"{m}_{s}": sorted(v) for (m, s), v in runs.items()},
          "n_test_scans": len(dishes), "n_test_plates": int(len(np.unique(plates))),
          "n_boot": args.n_boot}, indent=1))
-    print(f"Saved metrics.csv, gaps.csv, depth_effect.csv to {out}")
+    print(f"Saved metrics.csv, gaps.csv, depth_effect.csv, comparisons.csv to {out}")
 
 
 if __name__ == "__main__":

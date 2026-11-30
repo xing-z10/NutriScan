@@ -9,6 +9,7 @@ Figures (PNG, 200 dpi, written to <eval>/figs by default):
   fig3_depth_effect.png       gap(A) - gap(depth model), per metric
   fig4_decomposition.png      gap split into portion (mass) and food type (kcal/g)
   fig5_training_curves.png    validation loss per epoch, one panel per model
+  fig6_comparisons.png        model vs model in the same setting (seen and unseen)
 All whiskers are 95% bootstrap CIs over plates.
 """
 import argparse
@@ -146,6 +147,40 @@ def fig_decomposition(gaps, out):
     plt.close(fig)
 
 
+def fig_comparisons(comps, out):
+    if comps.empty:
+        print("  skip fig6: no depth model results yet")
+        return
+    pairs = [c for c in ["A - B", "A - Bplus", "B - Bplus"] if c in set(comps["compare"])]
+    names = [c.replace("Bplus", "B+") for c in pairs]
+    fig, axes = plt.subplots(1, 2, figsize=(9, 1.8 + 0.7 * len(pairs)), squeeze=False)
+    for ax, metric in zip(axes[0], ["cal_pct", "mass_pct"]):
+        y = np.arange(len(pairs))[::-1].astype(float)
+        for off, setting, color in [(0.14, "seen", C1), (-0.14, "unseen", C2)]:
+            d = comps[(comps.metric == metric) & (comps.setting == setting)].set_index("compare").reindex(pairs)
+            v, lo, hi = d.improvement.values, d.ci_low.values, d.ci_high.values
+            ax.errorbar(v, y + off, xerr=np.vstack([v - lo, hi - v]), fmt="o", color=color, ecolor=color,
+                        elinewidth=2, capsize=3, markersize=7, label=f"{setting.capitalize()} fruit", zorder=3)
+            for yi, vi, h in zip(y + off, v, hi):
+                ax.text(h, yi, f"  {vi:+.1f}", fontsize=8, color=INK, va="center")
+        ax.axvline(0, color=MUTED, linewidth=1, linestyle="--", zorder=1)
+        ax.set_yticks(y, names)
+        ax.set_ylim(-0.6, len(pairs) - 0.4)
+        ax.grid(axis="x", color=GRID)
+        ax.grid(axis="y", visible=False)
+        lo_lim, hi_lim = ax.get_xlim()
+        ax.set_xlim(lo_lim, hi_lim + 0.2 * (hi_lim - lo_lim))
+        ax.set_title(METRIC_LABEL[metric])
+        ax.set_xlabel("error(first) - error(second), percentage points")
+    h, l = axes[0][0].get_legend_handles_labels()
+    fig.legend(h, l, loc="upper left", ncol=2, bbox_to_anchor=(0.005, 0.91))
+    fig.suptitle("Model vs. model in the same setting  (> 0: second model is more accurate)",
+                 x=0.01, ha="left", fontsize=12)
+    fig.tight_layout(rect=(0, 0, 1, 0.84))
+    fig.savefig(out / "fig6_comparisons.png", dpi=200)
+    plt.close(fig)
+
+
 def fig_curves(runs, category, out):
     rows = []
     for h in Path(runs).glob(f"{category}_*_s*/history.csv"):
@@ -201,6 +236,11 @@ def main():
         fig_gap(gaps, out)
         fig_decomposition(gaps, out)
     fig_depth_effect(effects, out)
+    try:
+        comps = pd.read_csv(ev / "comparisons.csv")
+    except (FileNotFoundError, pd.errors.EmptyDataError):
+        comps = pd.DataFrame()
+    fig_comparisons(comps, out)
     fig_curves(args.runs, args.category, out)
     print(f"Saved figures to {out}:")
     for p in sorted(out.glob("*.png")):
