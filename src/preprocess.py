@@ -2,7 +2,8 @@
 
 For each dish:
   RGB    640x480 -> centre crop 480x480 -> resize to SIZE x SIZE (uint8)
-  depth  640x480 -> fix units -> fill invalid (0) pixels -> same crop/resize
+  depth  640x480 -> fix units -> mark 0, 65535 and readings outside 10 cm-1 m invalid
+         -> fill invalid pixels from the nearest valid one -> same crop/resize
          stored as uint16 in units of 0.1 mm (10000 = 1 m)
 
 Depth units are NOT consistent in the raw data: most scans use 10000 = 1 m
@@ -34,6 +35,8 @@ from scipy import ndimage
 LABELS = ["cal", "mass", "fat", "carb", "protein"]
 UNIT_SWITCH = 1000      # median valid depth below this => scan is in the 10x-smaller unit
 CROP = 480              # centre square crop of the 640x480 frame
+DEPTH_MIN, DEPTH_MAX = 1000, 10000   # 10 cm .. 1 m; the camera is ~36-41 cm above the table,
+                                     # so readings outside this are sensor errors -> treated as invalid
 
 
 def centre_crop(a):
@@ -65,17 +68,20 @@ def process_one(args):
     rgb = np.asarray(Image.open(folder / "rgb.png").convert("RGB"))
     depth = np.asarray(Image.open(folder / "depth_raw.png")).astype(np.float32)
 
-    valid = depth > 0
-    valid_frac = float(valid.mean())
+    valid = (depth > 0) & (depth < 65535)          # 0 = no reading, 65535 = sensor saturation
     fixed = bool(np.median(depth[valid]) < UNIT_SWITCH)
     if fixed:
         depth = depth * 10
+    in_range = valid & (depth >= DEPTH_MIN) & (depth <= DEPTH_MAX)
+    outlier_frac = float((valid & ~in_range).mean())
+    valid_frac = float(in_range.mean())
+    depth = np.where(in_range, depth, 0).astype(np.float32)
 
     depth = fill_invalid(depth)
     rgb = np.asarray(Image.fromarray(centre_crop(rgb)).resize((size, size), Image.BILINEAR))
     depth = resize_depth(centre_crop(depth), size)
     depth = np.clip(np.round(depth), 0, 65535).astype(np.uint16)
-    return dish_id, rgb, depth, fixed, valid_frac
+    return dish_id, rgb, depth, fixed, valid_frac, outlier_frac
 
 
 def save_preview(rgb, depth, ids, path, n=6):
@@ -133,6 +139,7 @@ def main():
     index.insert(0, "row", range(len(ids)))
     index["depth_unit_fixed"] = [results[d][3] for d in ids]
     index["depth_valid_frac"] = [round(results[d][4], 4) for d in ids]
+    index["depth_outlier_frac"] = [round(results[d][5], 5) for d in ids]
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -145,6 +152,8 @@ def main():
         "size": args.size, "crop": CROP, "n": len(ids), "missing": len(missing),
         "failed": failed, "depth_units": "uint16, 10000 = 1 m",
         "depth_unit_fixed": int(index.depth_unit_fixed.sum()),
+        "scans_with_outlier_pixels": int((index.depth_outlier_frac > 0).sum()),
+        "outlier_pixel_frac_max": float(index.depth_outlier_frac.max()),
         "depth_cm_range": [float(depth.min()) / 100, float(depth.max()) / 100],
         "depth_cm_median": float(np.median(depth)) / 100,
     }
