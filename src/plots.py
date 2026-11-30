@@ -18,6 +18,7 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.ticker import MaxNLocator
 import numpy as np
 import pandas as pd
 
@@ -84,6 +85,7 @@ def point_ci(ax, labels, val, lo, hi, color=NEUTRAL):
                 ecolor=color, elinewidth=2, capsize=4, markersize=8, zorder=3)
     ax.axvline(0, color=MUTED, linewidth=1, linestyle="--", zorder=1)
     ax.set_yticks(y, labels)
+    ax.xaxis.set_major_locator(MaxNLocator(nbins=4))       # keep tick labels from colliding
     ax.grid(axis="x", color=GRID)
     ax.grid(axis="y", visible=False)
     ax.set_ylim(-0.6, len(labels) - 0.4)

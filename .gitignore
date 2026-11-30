@@ -32,3 +32,6 @@ env/
 
 # Slurm logs
 logs/
+
+# Local copy of cluster results (synced with rsync)
+results/
