@@ -81,13 +81,31 @@ python src/plots.py --runs ../nutriscan/runs
 3. **The gap comes from food type (RQ2).** On new food, the model mainly fails to tell calories per gram. This error is about twice the portion error, and depth cannot fix it.
 4. **Depth helps portion size, if fused well.** B+ lowers mass error by about 2 to 3 points on seen and unseen fruit. B (depth as a 4th channel) hurts food recognition instead.
 5. **Phase 2 is not needed.** If real depth does not help on unseen food, depth estimated from a photo is unlikely to.
-6. **The findings hold for a second food (egg).** We repeated the experiment with egg as the held-out food. The gap is larger (calorie error +14.4 points for the photo-only model), depth again does not shrink it, and food-type error is again the main cause (about 2.5 times the portion error). Depth improves mass estimates even more here (B+: 4.2 points better on unseen egg). The test set is smaller (73 plates), so confidence intervals are wider.
+6. **The findings hold for a second food (egg).** Repeating the experiment with egg as the held-out food gives the same conclusions (see below).
 
-| Held-out food | Test plates | Calorie gap, A | Depth effect, A vs B+ | Food-type gap / portion gap |
-|---|---|---|---|---|
-| Fruit | 165 | +8.9 | -0.9 [-3.3, 1.8] | 0.16 / 0.07 |
-| Egg | 73 | +14.4 | +1.1 [-0.9, 3.0] | 0.21 / 0.09 |
+### 3. Fruit vs. Egg
+Both use the same code and the same calculation. Errors are compared in percent, because egg dishes have about twice the calories of fruit dishes (353 vs. 167 kcal on average).
 
-### 3. Next Steps
+| | Fruit | Egg |
+|---|---|---|
+| Test set | 286 scans, 165 plates | 160 scans, 73 plates |
+| Calorie gap, A (unseen - seen) | +8.9 pts | +14.4 pts |
+| Depth effect, A vs. B+ (calorie gap) | -0.9 [-3.3, 1.8] | +1.1 [-0.9, 3.0] |
+| Food-type gap / portion gap, A | 0.16 / 0.07 | 0.21 / 0.09 |
+| B+ vs. A, mass error on unseen food | 2.2 pts better | 4.2 pts better |
+
+**Same in both:**
+- Unseen food is clearly harder.
+- Depth does not shrink the gap.
+- The gap comes mostly from food type (calories per gram).
+- B+ improves portion estimates and beats B.
+
+**Different:**
+- **Egg is harder.** Most egg dishes are breakfast plates with bacon and sausage. Holding out egg also removes most of these foods from training, so "unseen" covers more than egg alone.
+- **Depth helps portion more on egg** (4.2 vs. 2.2 points for B+), and even B helps here.
+- **Depth hurts food recognition more on egg.** Both B and B+ are significantly worse than A at calories per gram on unseen egg, which cancels their gain in mass.
+- **Egg has a smaller test set** (73 vs. 165 plates), so its confidence intervals are wider.
+
+### 4. Next Steps
 1. Write the final report (results for fruit and egg already drafted).
 2. Prepare the presentation with our figures.
