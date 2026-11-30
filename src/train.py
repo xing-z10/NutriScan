@@ -110,7 +110,7 @@ def main():
 
     start, best = 0, float("inf")
     if (out / "last.pt").exists():                                   # resume after a cut-off job
-        ck = torch.load(out / "last.pt", map_location=device, weights_only=False)
+        ck = torch.load(out / "last.pt", map_location="cpu", weights_only=False)  # RNG states must stay on CPU
         model.load_state_dict(ck["model"]); opt.load_state_dict(ck["opt"])
         sched.load_state_dict(ck["sched"]); scaler.load_state_dict(ck["scaler"])
         gen.set_state(ck["gen"]); torch.set_rng_state(ck["torch_rng"])
@@ -145,11 +145,13 @@ def main():
         val_mae = mae(pv, val)
         if val_loss < best:
             best = val_loss
-            torch.save({"model": model.state_dict(), "epoch": epoch, "val_loss": val_loss}, out / "best.pt")
+            torch.save({"model": model.state_dict(), "epoch": epoch, "val_loss": val_loss}, out / "best.pt.tmp")
+            (out / "best.pt.tmp").replace(out / "best.pt")             # atomic: never leave a half-written file
         torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
                     "scaler": scaler.state_dict(), "gen": gen.get_state(), "torch_rng": torch.get_rng_state(),
                     "cuda_rng": torch.cuda.get_rng_state_all() if device.type == "cuda" else None,
-                    "epoch": epoch, "best": best}, out / "last.pt")
+                    "epoch": epoch, "best": best}, out / "last.pt.tmp")
+        (out / "last.pt.tmp").replace(out / "last.pt")
         sec = time.time() - t0
         with open(hist_path, "a", newline="") as f:
             csv.writer(f).writerow([epoch, round(total / max(n, 1), 5), round(val_loss, 5),
