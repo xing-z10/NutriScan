@@ -234,7 +234,7 @@ def main():
             trig = best.excludes_zero and best.improvement >= 2
             print(f"\nPhase 2 trigger (a depth model beats A on unseen fruit by >= 2 pts calorie %"
                   f" with CI excluding 0): {'YES' if trig else 'NO'}"
-                  f"  (best: {best["compare"]}, {best.improvement:+.2f} [{best.ci_low:.2f}, {best.ci_high:.2f}])")
+                  f"  (best: {best['compare']}, {best.improvement:+.2f} [{best.ci_low:.2f}, {best.ci_high:.2f}])")
     print("\n* = 95% CI excludes 0")
     (out / "info.json").write_text(json.dumps(
         {"runs": {f"{m}_{s}": sorted(v) for (m, s), v in runs.items()},
