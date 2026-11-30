@@ -33,5 +33,4 @@ env/
 # Slurm logs
 logs/
 
-# Local copy of cluster results (synced with rsync)
-results/
+# Cluster results are synced into results/ with rsync and committed (no *.pt; those are ignored above)
