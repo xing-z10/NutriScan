@@ -11,7 +11,7 @@
 #   models A=0 B=1 Bplus=2, settings unseen=0 seen=1, seeds 0..2
 #SBATCH --job-name=nutri-p1
 #SBATCH --partition=gpu
-#SBATCH --gres=gpu:t4:1          # same GPU type for every run (fair comparison); ~6 s/epoch
+#SBATCH --gres=gpu:h200:1        # fastest GPU in the gpu partition (8 per node)
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=24G
