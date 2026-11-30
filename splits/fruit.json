@@ -7,13 +7,14 @@
   "unit": "dish_id (one overhead scan); all splits are made by plate_group",
   "plate_group_fix": "repeat scans (mass within 2 g, cal within 1%, same n_ingr, < 600 s apart) merged",
   "label_filter": "scans with cal <= 0 excluded (all cafe2 scans have zero labels)",
+  "bad_file_filter": "scans listed in splits/bad_scans.txt excluded (broken image files)",
   "counts": {
    "train_unseen": {
-    "scans": 1475,
+    "scans": 1474,
     "plates": 594
    },
    "train_seen": {
-    "scans": 1475,
+    "scans": 1474,
     "plates": 644
    },
    "val": {
@@ -39,6 +40,10 @@
    "invalid_label": {
     "scans": 230,
     "plates": 131
+   },
+   "bad_file": {
+    "scans": 1,
+    "plates": 1
    }
   }
  },
@@ -1016,7 +1021,6 @@
    "dish_1564086778",
    "dish_1564159520",
    "dish_1564159588",
-   "dish_1564159636",
    "dish_1564160161",
    "dish_1564168695",
    "dish_1564168739",
@@ -2544,7 +2548,6 @@
    "dish_1564086778",
    "dish_1564159520",
    "dish_1564159588",
-   "dish_1564159636",
    "dish_1564168695",
    "dish_1564168739",
    "dish_1564169644",
@@ -5299,6 +5302,9 @@
    "dish_1576258685",
    "dish_1576259732",
    "dish_1576259776"
+  ],
+  "bad_file": [
+   "dish_1564159636"
   ]
  }
 }

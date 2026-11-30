@@ -36,7 +36,9 @@ def wanted_dishes(args):
         return sorted(set().union(*(sets[k] for k in keep)))
     df = pd.read_csv(args.manifest)
     df = df[df.has_depth & (df.mass > 0) & (df.cal > 0)]   # skip scans with zero labels
-    return sorted(df.dish_id)
+    bad = Path(args.bad_scans)
+    skip = ({l.split("#")[0].strip() for l in bad.read_text().splitlines()} - {""}) if bad.exists() else set()
+    return sorted(set(df.dish_id) - skip)                  # broken files in the bucket
 
 
 def fetch(dish, name, out, retries=4):
@@ -67,6 +69,7 @@ def main():
     ap.add_argument("--out", required=True, help="output folder on the cluster")
     ap.add_argument("--manifest", default="dish_manifest_draft.csv")
     ap.add_argument("--split", default=None, help="only download scans used by this split json")
+    ap.add_argument("--bad-scans", default="splits/bad_scans.txt", help="dish_ids to skip")
     ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--limit", type=int, default=None, help="first N dishes only (for testing)")
     args = ap.parse_args()

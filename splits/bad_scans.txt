@@ -1,0 +1,3 @@
+# Scans whose imagery cannot be used. One dish_id per line; text after '#' is ignored.
+# make_splits.py excludes these (set "bad_file") before splitting.
+dish_1564159636  # depth_raw.png is an empty (0-byte) file in the public bucket

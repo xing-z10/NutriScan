@@ -67,7 +67,14 @@ def pick_plates_with_scan_count(sizes, plates, target, rng):
     return chosen
 
 
-def build_split(df, category, threshold, val_frac, seed):
+def read_bad_scans(path):
+    p = Path(path)
+    if not p.exists():
+        return set()
+    return {line.split("#")[0].strip() for line in p.read_text().splitlines()} - {""}
+
+
+def build_split(df, category, threshold, val_frac, seed, bad_scans=()):
     rng = np.random.default_rng(seed)
     frac = df[f"frac_{category}"]
     sizes = df.groupby("plate_group").size()
@@ -77,8 +84,11 @@ def build_split(df, category, threshold, val_frac, seed):
     cat_plates = set(df.loc[frac > 0, "plate_group"])
 
     # Scans without valid nutrition labels cannot be trained or tested on.
-    invalid = df[df.cal <= 0]
-    df = df[df.cal > 0]
+    # Scans whose image files are broken are dropped the same way.
+    bad = df.index.isin(list(bad_scans))
+    invalid = df[(df.cal <= 0) & ~bad]
+    bad_file = df[bad]
+    df = df[(df.cal > 0) & ~bad]
     frac = frac.loc[df.index]
     sizes = df.groupby("plate_group").size()
     base = df[~df.plate_group.isin(cat_plates)]
@@ -117,6 +127,7 @@ def build_split(df, category, threshold, val_frac, seed):
             "unit": "dish_id (one overhead scan); all splits are made by plate_group",
             "plate_group_fix": "repeat scans (mass within 2 g, cal within 1%, same n_ingr, < 600 s apart) merged",
             "label_filter": "scans with cal <= 0 excluded (all cafe2 scans have zero labels)",
+            "bad_file_filter": "scans listed in splits/bad_scans.txt excluded (broken image files)",
         },
         "sets": {
             "train_unseen": base_train,
@@ -127,6 +138,7 @@ def build_split(df, category, threshold, val_frac, seed):
             "seen_removed": removed,
             "discarded": sorted(discarded.index),
             "invalid_label": sorted(invalid.index),
+            "bad_file": sorted(bad_file.index),
         },
     }
 
@@ -158,7 +170,9 @@ def check_split(df, split):
             plates(s["seen_removed"]).isdisjoint(plates(s["train_unseen"] - s["seen_removed"])),
         "every scan used or discarded exactly once":
             len(s["train_unseen"]) + len(s["val"]) + len(s["half1"]) + len(s["test"])
-            + len(s["discarded"]) + len(s["invalid_label"]) == len(df),
+            + len(s["discarded"]) + len(s["invalid_label"]) + len(s["bad_file"]) == len(df),
+        "no bad-file scans in train/val/test":
+            not s["bad_file"] & (s["train_seen"] | s["train_unseen"] | s["val"] | s["test"]),
         "no zero-calorie labels in train/val/test":
             (df.loc[list(s["train_seen"] | s["train_unseen"] | s["val"] | s["test"]), "cal"] > 0).all(),
     }
@@ -175,6 +189,7 @@ def main():
     ap.add_argument("--val-frac", type=float, default=0.2)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--bad-scans", default="splits/bad_scans.txt")
     args = ap.parse_args()
 
     df = pd.read_csv(args.manifest).set_index("dish_id")
@@ -182,7 +197,8 @@ def main():
     df, n_merged = merge_repeat_scans(df)
     print(f"Merged {n_merged} repeat-scan plate groups -> {df.plate_group.nunique()} plates")
 
-    split = build_split(df, args.category, args.threshold, args.val_frac, args.seed)
+    split = build_split(df, args.category, args.threshold, args.val_frac, args.seed,
+                        read_bad_scans(args.bad_scans))
     sets = split["sets"]
     split["meta"]["counts"] = {
         k: {"scans": len(v), "plates": int(df.loc[v, "plate_group"].nunique())}
