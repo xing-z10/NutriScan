@@ -106,6 +106,14 @@ Both use the same code and the same calculation. Errors are compared in percent,
 - **Depth hurts food recognition more on egg.** Both B and B+ are significantly worse than A at calories per gram on unseen egg, which cancels their gain in mass.
 - **Egg has a smaller test set** (73 vs. 165 plates), so its confidence intervals are wider.
 
-### 4. Next Steps
-1. Write the final report (results for fruit and egg already drafted).
-2. Prepare the presentation with our figures.
+### 4. This Branch's Experiment
+The gap comes from food type, so the new experiments ask what *does* help on unseen food. This branch, made from `egg`, holds one of them and writes to its own output folder.
+
+**`exp2-fewshot`: Few-shot (running).** If depth does not help, do a few photos of the new food? The seen training set gets 0%, 10%, 25%, 50% or 100% of Half 1, with the same training size and test set. 0% and 100% are the existing unseen and seen runs, so only 10/25/50% are trained, for models A and B+ (18 runs per food).
+- Files: `src/make_fewshot_splits.py`, `splits/*_f10/25/50.json`, `slurm/run_fewshot.sh`, `src/fewshot.py` (fig8).
+
+**The story:** the gap comes from food type (exp 1) → depth does not help (main result) → a few new examples (exp 2) or broader pretraining (exp 3) may.
+
+### 5. Next Steps
+1. Finish the 36 runs on the HPC (`slurm/run_fewshot.sh`), then run `src/fewshot.py` for fruit and egg.
+2. Add the result to the final report and presentation.
