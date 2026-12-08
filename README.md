@@ -106,6 +106,18 @@ Both use the same code and the same calculation. Errors are compared in percent,
 - **Depth hurts food recognition more on egg.** Both B and B+ are significantly worse than A at calories per gram on unseen egg, which cancels their gain in mass.
 - **Egg has a smaller test set** (73 vs. 165 plates), so its confidence intervals are wider.
 
-### 4. Next Steps
-1. Write the final report (results for fruit and egg already drafted).
-2. Prepare the presentation with our figures.
+### 4. This Branch's Experiment
+The gap comes from food type, so the new experiments ask what *does* help on unseen food. This branch, made from `egg`, holds one of them and writes to its own output folder.
+
+**`exp3-foundation`: Foundation model (running).** Does a backbone pretrained on far more images recognize unseen food better? RGB only, with a frozen backbone and a trained MLP head:
+- `Afrozen`: frozen ImageNet ResNet-50 (control)
+- `Dino`: frozen DINOv2 ViT-B/14
+
+The key comparison is Dino vs. Afrozen: same training, only the pretrained features differ. 12 runs per food.
+- Files: new models in `src/models.py` and `src/train.py` (checkpoints keep only the head), `slurm/run_foundation.sh`, `src/foundation.py` (fig9).
+
+**The story:** the gap comes from food type (exp 1) → depth does not help (main result) → a few new examples (exp 2) or broader pretraining (exp 3) may.
+
+### 5. Next Steps
+1. Finish the 24 runs on the HPC (`slurm/run_foundation.sh`), then run `src/foundation.py` for fruit and egg.
+2. Add the result to the final report and presentation.
