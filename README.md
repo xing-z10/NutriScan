@@ -106,6 +106,28 @@ Both use the same code and the same calculation. Errors are compared in percent,
 - **Depth hurts food recognition more on egg.** Both B and B+ are significantly worse than A at calories per gram on unseen egg, which cancels their gain in mass.
 - **Egg has a smaller test set** (73 vs. 165 plates), so its confidence intervals are wider.
 
-### 4. Next Steps
-1. Write the final report (results for fruit and egg already drafted).
-2. Prepare the presentation with our figures.
+### 4. This Branch's Experiment
+**`exp4-categories`: More held-out categories (running).** With only fruit and egg held out, we cannot tell whether "depth does not close the gap" holds for other foods. This branch adds two more categories and reruns the main experiment (A, B, B+ x unseen/seen x 3 seeds = 18 runs per food). No code changes: only two new split files, made with the same rules (threshold 0.3, seed 42, all 11 checks pass).
+
+| Held-out food | Ingredients | Test set | Test kcal/g | Train kcal/g |
+|---|---|---|---|---|
+| Fruit (done) | apple, berries, melons, ... | 286 scans, 165 plates | 0.57 | 1.22 |
+| Egg (done) | egg whites, scrambled eggs, ... | 160 scans, 73 plates | 1.20 | 1.11 |
+| Seafood | cod, fish, salmon, shrimp, tuna, tuna salad | 99 scans, 48 plates | 1.16 | 1.10 |
+| Chicken | chicken, chicken breast/thighs, chicken salad, grilled chicken | 139 scans, 68 plates | 1.38 | 1.03 |
+
+(kcal/g is the median per scan.)
+- Chicken is denser than the training food while fruit is lighter, so together they test both directions.
+- Similar foods stay in training (pork and beef without chicken; other proteins without seafood), so this also tests whether the result changes when a related food was seen.
+- Seafood has the smallest test set (48 plates), so its confidence intervals will be wide.
+- The oracle analysis (exp 1) needs no training and will be run on these predictions afterwards. Few-shot and foundation runs are not repeated.
+
+Run on Explorer:
+```bash
+sbatch --export=ALL,CATEGORY=seafood slurm/run_phase1.sh
+sbatch --export=ALL,CATEGORY=chicken slurm/run_phase1.sh
+```
+
+### 5. Next Steps
+1. Evaluate seafood and chicken with `src/evaluate.py --category ...` and add them to the results.
+2. Write the final report and prepare the presentation.
