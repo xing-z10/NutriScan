@@ -109,11 +109,13 @@ Both use the same code and the same calculation. Errors are compared in percent,
 ### 4. This Branch's Experiment
 The gap comes from food type, so the new experiments ask what *does* help on unseen food. This branch, made from `egg`, holds one of them and writes to its own output folder.
 
-**`exp2-fewshot`: Few-shot (running).** If depth does not help, do a few photos of the new food? The seen training set gets 0%, 10%, 25%, 50% or 100% of Half 1, with the same training size and test set. 0% and 100% are the existing unseen and seen runs, so only 10/25/50% are trained, for models A and B+ (18 runs per food).
+**`exp2-fewshot`: Few-shot (done).** If depth does not help, do a few photos of the new food? The seen training set gets 0%, 10%, 25%, 50% or 100% of Half 1, with the same training size and test set. 0% and 100% are the existing unseen and seen runs, so only 10/25/50% are trained, for models A and B+ (18 runs per food).
+- Just 10% of Half 1 (28 fruit scans, 16 plates; 16 egg scans, 7 plates) closes about 40–55% of the calorie gap, and 50% closes 84–91%.
+- With 10% of fruit, the photo-only model A is already more accurate on unseen fruit than B+ with depth and no fruit (22.4% vs. 26.4%, significant); the same holds for egg.
+- So a few examples of the new food help far more than depth.
 - Files: `src/make_fewshot_splits.py`, `splits/*_f10/25/50.json`, `slurm/run_fewshot.sh`, `src/fewshot.py` (fig8).
 
 **The story:** the gap comes from food type (exp 1) → depth does not help (main result) → a few new examples (exp 2) or broader pretraining (exp 3) may.
 
 ### 5. Next Steps
-1. Finish the 36 runs on the HPC (`slurm/run_fewshot.sh`), then run `src/fewshot.py` for fruit and egg.
-2. Add the result to the final report and presentation.
+1. Add the result to the final report and presentation.
