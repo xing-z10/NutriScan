@@ -1,98 +1,111 @@
 # NutriScan: Does Depth Help Nutrition Estimation Generalize to Unseen Foods?
 
-CS7150 Deep Learning term project — Na Yin, Xing Zhou
+CS7150 Deep Learning term project · Na Yin, Xing Zhou
 
-From a single overhead photo of a dish, we predict five values — **calories, mass, fat, carbs, protein** — and test whether adding depth helps a model generalize to **food types it never saw in training**.
+We predict calories, mass, fat, carbs and protein from one overhead photo of a dish, and test whether depth helps a model on foods it never saw in training (held-out category: fruit).
 
-Full proposal: [`Proposal_Depth_Unseen_Foods - Na & Xing.pdf`](Proposal_Depth_Unseen_Foods%20-%20Na%20&%20Xing.pdf)
+- Proposal: [`Proposal_Depth_Unseen_Foods - Na & Xing.pdf`](Proposal_Depth_Unseen_Foods%20-%20Na%20&%20Xing.pdf)
+- Results: [`report/Results_EN.docx`](report/Results_EN.docx)
 
-## Research Questions
+## Result
 
-- **RQ1:** Does depth help more on unseen foods than on seen foods?
-- **RQ2:** On unseen foods, does the error come from portion size or from food type?
-- **RQ3 (optional):** Can depth estimated from a normal photo replace a depth camera?
+Depth makes the model more accurate, but it does not help it generalize to unseen food.
 
-## Approach
-
-**Data.** [Nutrition5k](https://github.com/google-research-datasets/Nutrition5k) — real cafeteria dishes with an overhead RGB photo, a depth image, and weighed nutrition labels. 3,490 of 5,006 dishes have overhead RGB-D.
-
-**Seen vs. unseen split.** Hold out one food category (e.g. fruit) and split those dishes into two halves. Both settings are tested on the same Half 2:
-
-| Setting | Training set |
+| Model | Calorie error, seen → unseen |
 |---|---|
-| Unseen | other dishes only (held-out category never appears) |
-| Seen | fewer other dishes + Half 1 (same size as Unseen) |
+| A: photo | 18.4% → 27.4% |
+| B: photo + depth (4th channel) | 18.3% → 29.0% |
+| B+: photo + depth (two-branch fusion) | 16.6% → 26.4% |
 
-Repeated scans of the same plate are grouped (`plate_group`) and kept on the same side of the split to avoid leakage.
-
-**Models** (shared ImageNet-pretrained ResNet-50 backbone):
-
-| Model | Input | Phase |
-|---|---|---|
-| A | RGB photo | 1 |
-| B | RGB + camera depth | 1 |
-| RGB-D fusion network | RGB + camera depth | 1 (extension) |
-| C | RGB + estimated depth (Depth Anything V2) | 2 (optional) |
-
-**Metric.** Mean absolute error (absolute and %) with confidence intervals. The key quantity is the **gap** = unseen error − seen error; depth helps if model B's gap is clearly smaller than model A's. For RQ2, mass error (portion) and calories-per-gram error (food type) are evaluated separately.
-
-## Repository Structure
+## Project structure
 
 ```
-.
-├── DataProcess.ipynb          # Data audit: parse metadata, food categories, plate grouping
-├── ingredient_summary.csv     # Per-ingredient stats (dishes, total grams, dishes with ≥30% share)
-├── dish_manifest_draft.csv    # Per-dish labels, category fractions, plate_group (draft)
-├── requirements.txt
-└── Proposal_Depth_Unseen_Foods - Na & Xing.pdf
+src/            code (see below)
+slurm/          job script for 18 training runs on the HPC
+splits/         seen/unseen data split (fruit.json)
+results/runs/   training outputs and analysis (tables, figures)
+report/         results report
 ```
 
-### `dish_manifest_draft.csv` columns
-
-| Column | Meaning |
+| Script | What it does |
 |---|---|
-| `dish_id` | Nutrition5k dish id |
-| `cafe` | `cafe1` / `cafe2` |
-| `cal`, `mass`, `fat`, `carb`, `protein` | Labels (kcal, g, g, g, g) |
-| `n_ingr` | Number of ingredients |
-| `has_depth` | Has overhead RGB-D (all `True` after filtering) |
-| `frac_seafood`, `frac_chicken`, `frac_egg`, `frac_fruit` | Mass fraction of the dish belonging to each category |
-| `ts` | Timestamp parsed from `dish_id` |
-| `plate_group` | Reconstructed group of incremental scans of the same plate (heuristic) |
+| `make_splits.py` | Build the seen/unseen split |
+| `download_n5k.py` | Download Nutrition5k photos and depth images |
+| `preprocess.py` | Resize images and clean depth |
+| `train.py` | Train one model (with `dataset.py`, `models.py`) |
+| `evaluate.py` | Compute errors, gaps and confidence intervals |
+| `plots.py`, `case_study.py` | Make the report figures |
 
-## Getting Started
+## How to run
 
-The notebook is designed for Google Colab.
+On the Explorer HPC, from the repo root, on a compute node:
 
 ```bash
+# 1. Environment
+module load anaconda3/2024.06
+conda create --prefix=<env path> python=3.11 -y
+source activate <env path>
+pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cu121
 pip install -r requirements.txt
+
+# 2. Data
+python src/download_n5k.py --out ../nutriscan/raw
+python src/preprocess.py --raw ../nutriscan/raw --out ../nutriscan/processed
+
+# 3. Train (set BASE in slurm/run_phase1.sh first)
+mkdir -p logs
+sbatch --array=0-7 slurm/run_phase1.sh
+sbatch --array=8-17 slurm/run_phase1.sh   # after the first batch, max 8 jobs submitted
+
+# 4. Analyse
+python src/evaluate.py --runs ../nutriscan/runs
+python src/plots.py --runs ../nutriscan/runs
 ```
 
-Download the metadata (a few MB):
+## Current Stage
 
-```bash
-mkdir -p n5k/metadata
-gsutil -m cp "gs://nutrition5k_dataset/nutrition5k_dataset/metadata/*" n5k/metadata/
-gsutil ls gs://nutrition5k_dataset/nutrition5k_dataset/imagery/realsense_overhead/ > n5k/overhead_dirs.txt
-```
+### 1. How We Did It
+- **Data:** Nutrition5k, about 3,500 cafeteria dishes. Each has an overhead photo, a depth image and weighed nutrition labels. We cleaned the data first: fixed depth units, removed broken files and zero labels, and grouped repeated scans of the same plate.
+- **Split:** We held out fruit. The *unseen* model never sees fruit in training; the *seen* model sees half of the fruit dishes. Both training sets are the same size, and both are tested on the same other half (286 scans). We split by plate, so no plate is in both training and testing.
+- **Models:** All three use an ImageNet-pretrained network to predict calories, mass, fat, carbs and protein.
+  - A: photo only
+  - B: photo + depth as a 4th input channel
+  - B+: separate photo and depth branches, merged at the end
+- **Training:** 3 models × 2 settings × 3 seeds = 18 runs on the HPC, for each held-out food (fruit, then egg).
+- **Evaluation:** We measure how much worse each model gets on unseen fruit (the "gap") and whether depth makes the gap smaller. We also split the calorie error into portion (mass) and food type (calories per gram). All results have 95% confidence intervals.
 
-Then run `DataProcess.ipynb`. The raw dataset (`n5k/`) is not tracked in git.
+### 2. Findings
+**Depth makes the model more accurate, but it does not help it handle foods it has never seen.**
+1. **Unseen food is harder.** Without fruit in training, calorie error rises by about 9 to 11 points for every model (photo only: 18.4% → 27.4%).
+2. **Depth does not close the gap (RQ1).** Models with depth lose about the same accuracy on unseen fruit as the photo-only model.
+3. **The gap comes from food type (RQ2).** On new food, the model mainly fails to tell calories per gram. This error is about twice the portion error, and depth cannot fix it.
+4. **Depth helps portion size, if fused well.** B+ lowers mass error by about 2 to 3 points on seen and unseen fruit. B (depth as a 4th channel) hurts food recognition instead.
+5. **Phase 2 is not needed.** If real depth does not help on unseen food, depth estimated from a photo is unlikely to.
+6. **The findings hold for a second food (egg).** Repeating the experiment with egg as the held-out food gives the same conclusions (see below).
 
-## Status
+### 3. Fruit vs. Egg
+Both use the same code and the same calculation. Errors are compared in percent, because egg dishes have about twice the calories of fruit dishes (353 vs. 167 kcal on average).
 
-- [x] Proposal
-- [x] Data audit: metadata parsing, food categories, plate grouping
-- [ ] Final seen/unseen split
-- [ ] Image + depth download and data loader
-- [ ] Phase 1: models A, B, RGB-D fusion
-- [ ] Evaluation and error analysis
-- [ ] Phase 2 (optional): estimated depth
-- [ ] Final report
+| | Fruit | Egg |
+|---|---|---|
+| Test set | 286 scans, 165 plates | 160 scans, 73 plates |
+| Calorie gap, A (unseen - seen) | +8.9 pts | +14.4 pts |
+| Depth effect, A vs. B+ (calorie gap) | -0.9 [-3.3, 1.8] | +1.1 [-0.9, 3.0] |
+| Food-type gap / portion gap, A | 0.16 / 0.07 | 0.21 / 0.09 |
+| B+ vs. A, mass error on unseen food | 2.2 pts better | 4.2 pts better |
 
-## References
+**Same in both:**
+- Unseen food is clearly harder.
+- Depth does not shrink the gap.
+- The gap comes mostly from food type (calories per gram).
+- B+ improves portion estimates and beats B.
 
-1. Q. Thames et al., "Nutrition5k: Towards Automatic Nutritional Understanding of Generic Food," CVPR 2021.
-2. "RDINet: A Deep Learning Model Integrating RGB-D and Ingredient Features for Food Nutrition Estimation," Applied Sciences, 2026.
-3. Y. Han et al., "DPF-Nutrition: Food Nutrition Estimation via Depth Prediction and Fusion," Foods, 2023.
-4. CalorieLLaVA, a fine-tuned LLaVA model for calorie estimation, 2024.
-5. L. Yang et al., "Depth Anything V2," NeurIPS 2024.
+**Different:**
+- **Egg is harder.** Most egg dishes are breakfast plates with bacon and sausage. Holding out egg also removes most of these foods from training, so "unseen" covers more than egg alone.
+- **Depth helps portion more on egg** (4.2 vs. 2.2 points for B+), and even B helps here.
+- **Depth hurts food recognition more on egg.** Both B and B+ are significantly worse than A at calories per gram on unseen egg, which cancels their gain in mass.
+- **Egg has a smaller test set** (73 vs. 165 plates), so its confidence intervals are wider.
+
+### 4. Next Steps
+1. Write the final report (results for fruit and egg already drafted).
+2. Prepare the presentation with our figures.
