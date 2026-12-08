@@ -84,13 +84,34 @@ def main():
     (out / "figs").mkdir(parents=True, exist_ok=True)
     table.to_csv(out / "fewshot.csv", index=False)
 
+    # Paired comparisons: each fraction vs 0% (same model), and photo-only A with f% vs B+ with 0%
+    # (a few photos of the new food vs adding depth). Positive = the second is more accurate.
+    cmp_rows = []
+    pairs = [((m, 0), (m, f)) for m in MODELS for f in sorted({f for _, f in point}) if f > 0]
+    pairs += [(("Bplus", 0), ("A", f)) for f in sorted({f for _, f in point}) if 0 < f < 100]
+    for a, b in pairs:
+        if a in point and b in point:
+            for n in SHOW:
+                lo, hi = ci(boot[a][n] - boot[b][n])
+                cmp_rows.append(dict(first=f"{a[0]}@{a[1]}%", second=f"{b[0]}@{b[1]}%", metric=n,
+                                     improvement=point[a][n] - point[b][n], ci_low=lo, ci_high=hi,
+                                     excludes_zero=not (lo <= 0 <= hi)))
+    comps = pd.DataFrame(cmp_rows)
+    comps.to_csv(out / "fewshot_comparisons.csv", index=False)
+
     for n in SHOW:
         print(f"\n{n}  (value [95% CI], share of the 0%->100% gap closed)")
         for r in table[table.metric == n].itertuples():
             print(f"  {r.model:6s} {r.fraction:4d}%  {r.value:7.2f} [{r.ci_low:6.2f}, {r.ci_high:6.2f}]"
                   f"  closed {100 * r.gap_closed:5.0f}%")
+    if len(comps):
+        print("\n== Improvement = error(first) - error(second) (positive: second is more accurate) ==")
+        for r in comps[comps.metric == "cal_pct"].itertuples():
+            print(f"  {r.first:10s} -> {r.second:10s} cal_pct {r.improvement:6.2f} "
+                  f"[{r.ci_low:5.2f}, {r.ci_high:5.2f}]{' *' if r.excludes_zero else ''}")
+        print("* = 95% CI excludes 0")
     fig_fewshot(table, out / "figs" / "fig8_fewshot.png", args.category)
-    print(f"\nSaved fewshot.csv and figs/fig8_fewshot.png to {out}")
+    print(f"\nSaved fewshot.csv, fewshot_comparisons.csv and figs/fig8_fewshot.png to {out}")
 
 
 def fig_fewshot(t, path, food):
