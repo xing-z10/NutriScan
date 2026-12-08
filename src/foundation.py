@@ -81,6 +81,14 @@ def main():
                 lo, hi = ci(g)
                 rows.append(dict(kind="gap", model=m, setting="unseen - seen", metric=n,
                                  value=point[(m, "unseen")][n] - point[(m, "seen")][n], ci_low=lo, ci_high=hi))
+    for first, second in PAIRS:                       # gap(first) - gap(second): > 0, second has the smaller gap
+        if all((m, st) in point for m in (first, second) for st in SETTINGS):
+            for n in SHOW:
+                gb = lambda m: boot[(m, "unseen")][n] - boot[(m, "seen")][n]
+                gp = lambda m: point[(m, "unseen")][n] - point[(m, "seen")][n]
+                lo, hi = ci(gb(first) - gb(second))
+                rows.append(dict(kind="gap_diff", model=f"{first} - {second}", setting="gap", metric=n,
+                                 value=gp(first) - gp(second), ci_low=lo, ci_high=hi))
     for first, second in PAIRS:
         for s in SETTINGS:
             if (first, s) in point and (second, s) in point:
@@ -97,6 +105,7 @@ def main():
     table.to_csv(out / "foundation.csv", index=False)
 
     titles = {"error": "Error", "gap": "Gap = unseen - seen",
+              "gap_diff": "Gap difference = gap(first) - gap(second) (positive: second has the smaller gap)",
               "comparison": "Comparison = error(first) - error(second) (positive: second is better)"}
     for kind, title in titles.items():
         t = table[table.kind == kind]

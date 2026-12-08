@@ -109,15 +109,17 @@ Both use the same code and the same calculation. Errors are compared in percent,
 ### 4. This Branch's Experiment
 The gap comes from food type, so the new experiments ask what *does* help on unseen food. This branch, made from `egg`, holds one of them and writes to its own output folder.
 
-**`exp3-foundation`: Foundation model (running).** Does a backbone pretrained on far more images recognize unseen food better? RGB only, with a frozen backbone and a trained MLP head:
+**`exp3-foundation`: Foundation model (done).** Does a backbone pretrained on far more images recognize unseen food better? RGB only, with a frozen backbone and a trained MLP head:
 - `Afrozen`: frozen ImageNet ResNet-50 (control)
 - `Dino`: frozen DINOv2 ViT-B/14
 
 The key comparison is Dino vs. Afrozen: same training, only the pretrained features differ. 12 runs per food.
+- Frozen DINOv2 is far better than frozen ResNet-50 (unseen fruit calorie error 26.5% vs. 38.9%) and about as good as fine-tuned A, without any fine-tuning.
+- Its gap is smaller than A's: 6.6 vs. 8.9 pts on fruit (difference not significant) and 8.1 vs. 14.4 pts on egg (significant). Part of this is because it fits the seen food a little less well.
+- Broader pretraining helps somewhat, but much less than a few photos of the new food (exp 2).
 - Files: new models in `src/models.py` and `src/train.py` (checkpoints keep only the head), `slurm/run_foundation.sh`, `src/foundation.py` (fig9).
 
 **The story:** the gap comes from food type (exp 1) → depth does not help (main result) → a few new examples (exp 2) or broader pretraining (exp 3) may.
 
 ### 5. Next Steps
-1. Finish the 24 runs on the HPC (`slurm/run_foundation.sh`), then run `src/foundation.py` for fruit and egg.
-2. Add the result to the final report and presentation.
+1. Add the result to the final report and presentation.
