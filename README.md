@@ -106,6 +106,17 @@ Both use the same code and the same calculation. Errors are compared in percent,
 - **Depth hurts food recognition more on egg.** Both B and B+ are significantly worse than A at calories per gram on unseen egg, which cancels their gain in mass.
 - **Egg has a smaller test set** (73 vs. 165 plates), so its confidence intervals are wider.
 
-### 4. Next Steps
-1. Write the final report (results for fruit and egg already drafted).
+### 4. This Branch's Experiment
+The gap comes from food type, so the new experiments ask what *does* help on unseen food. This branch, made from `egg`, holds one of them and writes to its own output folder.
+
+**`exp1-oracle`: Oracle test (done).** Using the existing predictions, with no retraining, we replace one part of the calorie prediction with the truth: true mass × predicted kcal/g (portion made perfect), or predicted mass × true kcal/g (food type made perfect).
+- With food type made perfect, unseen calorie error drops by about 10 points and the gap shrinks by 30–50%.
+- With portion made perfect, the error gets *worse*. On unseen food the model's portion and food-type errors partly cancel, so fixing only the portion exposes the food-type error.
+- So the problem is recognizing the food, which depth (a portion cue) cannot fix.
+- Files: `src/oracle.py`, `oracle.csv` and `fig7_oracle.png` for fruit and egg.
+
+**The story:** the gap comes from food type (exp 1) → depth does not help (main result) → a few new examples (exp 2) or broader pretraining (exp 3) may.
+
+### 5. Next Steps
+1. Add the oracle result to the final report.
 2. Prepare the presentation with our figures.
