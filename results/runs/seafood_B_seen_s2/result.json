@@ -1,0 +1,63 @@
+{
+ "run": "seafood_B_seen_s2",
+ "args": {
+  "model": "B",
+  "setting": "seen",
+  "seed": 2,
+  "split": "splits/seafood.json",
+  "data": "/courses/CS7150.202710/students/yin.na1/nutriscan/processed",
+  "out": "/courses/CS7150.202710/students/yin.na1/nutriscan/runs",
+  "epochs": 40,
+  "batch_size": 32,
+  "lr": 0.0001,
+  "weight_decay": 0.0001,
+  "crop": 224,
+  "no_amp": false,
+  "no_pretrained": false,
+  "max_batches": null
+ },
+ "best_epoch": 36,
+ "best_val_loss": 0.19376413524150848,
+ "n_train": 2203,
+ "n_val": 558,
+ "n_test": 99,
+ "test_mae": {
+  "cal": 87.91500091552734,
+  "mass": 42.13199996948242,
+  "fat": 7.611999988555908,
+  "carb": 5.580999851226807,
+  "protein": 9.145999908447266
+ },
+ "val_mae": {
+  "cal": 43.4109992980957,
+  "mass": 26.090999603271484,
+  "fat": 3.066999912261963,
+  "carb": 4.625999927520752,
+  "protein": 4.01800012588501
+ },
+ "stats": {
+  "label_mean": [
+   252.28579711914062,
+   211.6763458251953,
+   12.242218017578125,
+   19.48021125793457,
+   17.512489318847656
+  ],
+  "label_std": [
+   225.07278442382812,
+   164.1963348388672,
+   13.61235523223877,
+   23.951791763305664,
+   20.233905792236328
+  ],
+  "depth_mean": 0.36380311846733093,
+  "depth_std": 0.029600493609905243,
+  "labels": [
+   "cal",
+   "mass",
+   "fat",
+   "carb",
+   "protein"
+  ]
+ }
+}

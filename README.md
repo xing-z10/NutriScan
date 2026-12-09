@@ -107,7 +107,7 @@ Both use the same code and the same calculation. Errors are compared in percent,
 - **Egg has a smaller test set** (73 vs. 165 plates), so its confidence intervals are wider.
 
 ### 4. This Branch's Experiment
-**`exp4-categories`: More held-out categories (running).** With only fruit and egg held out, we cannot tell whether "depth does not close the gap" holds for other foods. This branch adds two more categories and reruns the main experiment (A, B, B+ x unseen/seen x 3 seeds = 18 runs per food). No code changes: only two new split files, made with the same rules (threshold 0.3, seed 42, all 11 checks pass).
+**`exp4-categories`: More held-out categories (done).** With only fruit and egg held out, we cannot tell whether "depth does not close the gap" holds for other foods. This branch adds two more categories and reruns the main experiment (A, B, B+ x unseen/seen x 3 seeds = 18 runs per food). No code changes: only two new split files, made with the same rules (threshold 0.3, seed 42, all 11 checks pass).
 
 | Held-out food | Ingredients | Test set | Test kcal/g | Train kcal/g |
 |---|---|---|---|---|
@@ -120,7 +120,22 @@ Both use the same code and the same calculation. Errors are compared in percent,
 - Chicken is denser than the training food while fruit is lighter, so together they test both directions.
 - Similar foods stay in training (pork and beef without chicken; other proteins without seafood), so this also tests whether the result changes when a related food was seen.
 - Seafood has the smallest test set (48 plates), so its confidence intervals will be wide.
-- The oracle analysis (exp 1) needs no training and will be run on these predictions afterwards. Few-shot and foundation runs are not repeated.
+- Few-shot and foundation runs are not repeated. The oracle analysis (exp 1, `src/oracle.py` from `exp1-oracle`) needs no training and was run on these predictions.
+
+Results (calorie % error, seed-averaged, 95% plate bootstrap CI, * = CI excludes 0):
+
+| Held-out food | Gap A | Gap B | Gap B+ | Depth effect A-B / A-B+ | B+ better than A on unseen |
+|---|---|---|---|---|---|
+| Fruit | +8.9 * | +10.7 * | +9.8 * | -1.8 / -0.9 | +1.0 |
+| Egg | +14.4 * | +15.4 * | +13.3 * | -1.1 / +1.1 | +2.0 |
+| Seafood | +0.4 | +3.6 * | +1.2 | -3.2 * / -0.8 | +2.6 * |
+| Chicken | +5.8 * | +4.5 | +6.4 * | +1.3 / -0.6 | +3.6 * |
+
+- **Depth never closes the gap.** The depth effect is not significantly positive for any of the four foods.
+- **The gap size follows how new the food is.** Seafood (kcal/g close to training, related proteins still in training) has almost no gap for A; chicken has a medium gap; fruit and egg have large ones.
+- **The gap still comes from food type.** On chicken the food-type gap is about twice the portion gap (log kcal/g 0.09 vs. log mass 0.04 for A), and the true-type oracle removes 58% (A) and 46% (B+) of the gap; the true-portion oracle removes none.
+- **Depth does help accuracy on seafood and chicken,** in both settings: B+ beats A on unseen seafood (+2.6) and unseen chicken (+3.6), with mass errors 2-4 points lower. This is a portion gain that shows when the food-type gap is small, not better generalization. B+ is still slightly worse than A at food type (log kcal/g, -0.03 on seafood).
+- **Caveat:** seafood has the smallest test set (48 plates); its B+ gain has a CI of [0.2, 5.0].
 
 Run on Explorer:
 ```bash
@@ -129,5 +144,5 @@ sbatch --export=ALL,CATEGORY=chicken slurm/run_phase1.sh
 ```
 
 ### 5. Next Steps
-1. Evaluate seafood and chicken with `src/evaluate.py --category ...` and add them to the results.
+1. Add the four-food table to the final report and presentation.
 2. Write the final report and prepare the presentation.
