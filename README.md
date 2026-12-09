@@ -21,9 +21,9 @@ Depth makes the model more accurate, but it does not help it generalize to unsee
 
 ```
 src/            code (see below)
-slurm/          job script for 18 training runs on the HPC
-splits/         seen/unseen data split (fruit.json)
-results/runs/   training outputs and analysis (tables, figures)
+slurm/          job scripts for the HPC (main, few-shot, foundation)
+splits/         seen/unseen splits (fruit, egg) and few-shot splits
+results/        training outputs and analysis (runs, runs_fewshot, runs_foundation)
 report/         results report
 ```
 
@@ -35,6 +35,9 @@ report/         results report
 | `train.py` | Train one model (with `dataset.py`, `models.py`) |
 | `evaluate.py` | Compute errors, gaps and confidence intervals |
 | `plots.py`, `case_study.py` | Make the report figures |
+| `oracle.py` | Exp 1: oracle test (true portion or true food type swapped in) |
+| `make_fewshot_splits.py`, `fewshot.py` | Exp 2: few-shot splits and analysis |
+| `foundation.py` | Exp 3: frozen-backbone (ResNet-50, DINOv2) analysis |
 
 ## How to run
 
@@ -106,8 +109,8 @@ Both use the same code and the same calculation. Errors are compared in percent,
 - **Depth hurts food recognition more on egg.** Both B and B+ are significantly worse than A at calories per gram on unseen egg, which cancels their gain in mass.
 - **Egg has a smaller test set** (73 vs. 165 plates), so its confidence intervals are wider.
 
-### 4. This Branch's Experiment
-The gap comes from food type, so the new experiments ask what *does* help on unseen food. This branch, made from `egg`, holds one of them and writes to its own output folder.
+### 4. Follow-up Experiments
+The gap comes from food type, so three follow-up experiments test that directly and ask what *does* help on unseen food. Each was developed on its own branch and writes to its own output folder (`results/runs`, `results/runs_fewshot`, `results/runs_foundation`).
 
 **`exp1-oracle`: Oracle test (done).** Using the existing predictions, with no retraining, we replace one part of the calorie prediction with the truth: true mass × predicted kcal/g (portion made perfect), or predicted mass × true kcal/g (food type made perfect).
 - With food type made perfect, unseen calorie error drops by about 10 points and the gap shrinks by 30–50%.
@@ -115,8 +118,24 @@ The gap comes from food type, so the new experiments ask what *does* help on uns
 - So the problem is recognizing the food, which depth (a portion cue) cannot fix.
 - Files: `src/oracle.py`, `oracle.csv` and `fig7_oracle.png` for fruit and egg.
 
-**The story:** the gap comes from food type (exp 1) → depth does not help (main result) → a few new examples (exp 2) or broader pretraining (exp 3) may.
+**`exp2-fewshot`: Few-shot (done).** If depth does not help, do a few photos of the new food? The seen training set gets 0%, 10%, 25%, 50% or 100% of Half 1, with the same training size and test set. 0% and 100% are the existing unseen and seen runs, so only 10/25/50% are trained, for models A and B+ (18 runs per food).
+- Just 10% of Half 1 (28 fruit scans, 16 plates; 16 egg scans, 7 plates) closes about 40–55% of the calorie gap, and 50% closes 84–91%.
+- With 10% of fruit, the photo-only model A is already more accurate on unseen fruit than B+ with depth and no fruit (22.4% vs. 26.4%, significant); the same holds for egg.
+- So a few examples of the new food help far more than depth.
+- Files: `src/make_fewshot_splits.py`, `splits/*_f10/25/50.json`, `slurm/run_fewshot.sh`, `src/fewshot.py` (fig8).
+
+**`exp3-foundation`: Foundation model (done).** Does a backbone pretrained on far more images recognize unseen food better? RGB only, with a frozen backbone and a trained MLP head:
+- `Afrozen`: frozen ImageNet ResNet-50 (control)
+- `Dino`: frozen DINOv2 ViT-B/14
+
+The key comparison is Dino vs. Afrozen: same training, only the pretrained features differ. 12 runs per food.
+- Frozen DINOv2 is far better than frozen ResNet-50 (unseen fruit calorie error 26.5% vs. 38.9%) and about as good as fine-tuned A, without any fine-tuning.
+- Its gap is smaller than A's: 6.6 vs. 8.9 pts on fruit (difference not significant) and 8.1 vs. 14.4 pts on egg (significant). Part of this is because it fits the seen food a little less well.
+- Broader pretraining helps somewhat, but much less than a few photos of the new food (exp 2).
+- Files: new models in `src/models.py` and `src/train.py` (checkpoints keep only the head), `slurm/run_foundation.sh`, `src/foundation.py` (fig9).
+
+**The story:** the gap comes from food type (exp 1) → depth does not help (main result) → a few new examples help most (exp 2); broader pretraining helps somewhat (exp 3).
 
 ### 5. Next Steps
-1. Add the oracle result to the final report.
+1. Write the final report.
 2. Prepare the presentation with our figures.
