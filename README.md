@@ -107,18 +107,16 @@ Both use the same code and the same calculation. Errors are compared in percent,
 - **Egg has a smaller test set** (73 vs. 165 plates), so its confidence intervals are wider.
 
 ### 4. This Branch's Experiment
-**`exp4-categories`: More held-out categories (done).** With only fruit and egg held out, we cannot tell whether "depth does not close the gap" holds for other foods. This branch adds two more categories and reruns the main experiment (A, B, B+ x unseen/seen x 3 seeds = 18 runs per food). No code changes: only two new split files, made with the same rules (threshold 0.3, seed 42, all 11 checks pass).
+**`exp4-categories`: A third held-out food (done).** With only fruit and egg held out, we cannot tell whether "depth does not close the gap" holds for other foods. This branch adds chicken and reruns the main experiment (A, B, B+ x unseen/seen x 3 seeds = 18 runs). No code changes: only one new split file, made with the same rules (threshold 0.3, seed 42, all 11 checks pass).
 
 | Held-out food | Ingredients | Test set | Test kcal/g | Train kcal/g |
 |---|---|---|---|---|
-| Fruit (done) | apple, berries, melons, ... | 286 scans, 165 plates | 0.57 | 1.22 |
-| Egg (done) | egg whites, scrambled eggs, ... | 160 scans, 73 plates | 1.20 | 1.11 |
-| Seafood | cod, fish, salmon, shrimp, tuna, tuna salad | 99 scans, 48 plates | 1.16 | 1.10 |
+| Fruit | apple, berries, melons, ... | 286 scans, 165 plates | 0.57 | 1.22 |
+| Egg | egg whites, scrambled eggs, ... | 160 scans, 73 plates | 1.20 | 1.11 |
 | Chicken | chicken, chicken breast/thighs, chicken salad, grilled chicken | 139 scans, 68 plates | 1.38 | 1.03 |
 
 (kcal/g is the median per scan.)
 - Chicken is denser than the training food while fruit is lighter, so together they test both directions.
-- Seafood has the smallest test set (48 plates), so its confidence intervals will be wide.
 - Few-shot and foundation runs are not repeated. The oracle analysis (exp 1, `src/oracle.py` from `exp1-oracle`) needs no training and was run on these predictions.
 
 Results (calorie % error, seed-averaged, 95% plate bootstrap CI, * = CI excludes 0):
@@ -127,22 +125,19 @@ Results (calorie % error, seed-averaged, 95% plate bootstrap CI, * = CI excludes
 |---|---|---|---|---|---|
 | Fruit | +8.9 * | +10.7 * | +9.8 * | -1.8 / -0.9 | +1.0 |
 | Egg | +14.4 * | +15.4 * | +13.3 * | -1.1 / +1.1 | +2.0 |
-| Seafood | +0.4 | +3.6 * | +1.2 | -3.2 * / -0.8 | +2.6 * |
 | Chicken | +5.8 * | +4.5 | +6.4 * | +1.3 / -0.6 | +3.6 * |
 
-- **Depth never closes the gap.** The depth effect is not significantly positive for any of the four foods.
-- **Unseen error is similar for all four foods** (A: 26.4-29.2%). The gaps differ because the seen error differs: seafood stays at 26.0% even when seen (only 95 seen scans, mixed dishes such as fish, shrimp and tuna salad), so its gap is near zero. A small gap here does not mean better generalization.
-- **Where there is a gap, it still comes from food type.** On chicken the food-type gap is about twice the portion gap (log kcal/g 0.09 vs. log mass 0.04 for A), and the true-type oracle removes 58% (A) and 46% (B+) of the gap; the true-portion oracle removes none.
-- **Depth does help accuracy on seafood and chicken,** in both settings: B+ beats A on unseen seafood (+2.6) and unseen chicken (+3.6), and by a similar amount on seen food (+3.4, +4.3). This is a portion gain, not better generalization. One possible reason it shows here but not on fruit and egg is their smaller food-type error on unseen food (log kcal/g 0.23-0.25 vs. 0.34-0.35); we have not tested this. B+ is still slightly worse than A at food type (log kcal/g, -0.03 on seafood).
-- **Phase 2 trigger:** it fires for seafood and chicken, but the trigger only compares unseen errors and does not subtract the gain on seen food. Since the depth effect on the gap is not significant for any food, we still do not run Phase 2.
-- **Caveats:** seafood has the smallest test set (48 plates); its B+ gain has a CI of [0.2, 5.0]. The egg breakfast-plate explanation is still untested.
+- **Depth never closes the gap.** The depth effect is not significant for any of the three foods.
+- **The gap comes from food type.** On chicken the food-type gap is about twice the portion gap (log kcal/g 0.09 vs. log mass 0.04 for A), and the true-type oracle removes 58% (A) and 46% (B+) of the gap; the true-portion oracle removes none.
+- **Depth improves portion on chicken** (B+ mass error 3.5 points lower on unseen, 4.6 on seen), and here it also lowers calorie error, by a similar amount in both settings (+3.6 unseen, +4.3 seen). This is a portion gain, not better generalization. A possible reason it shows on chicken but not on fruit and egg: chicken dishes vary less in kcal/g, so portion is a larger share of the error (log mass 0.22 vs. log kcal/g 0.25 for A on unseen chicken). We have not tested this.
+- **Phase 2 trigger:** it fires for chicken, but the trigger only compares unseen errors and does not subtract the gain on seen food. Since the depth effect on the gap is not significant for any food, we still do not run Phase 2.
+- **Caveat:** the egg breakfast-plate explanation is still untested.
 
 Run on Explorer:
 ```bash
-sbatch --export=ALL,CATEGORY=seafood slurm/run_phase1.sh
 sbatch --export=ALL,CATEGORY=chicken slurm/run_phase1.sh
 ```
 
 ### 5. Next Steps
-1. Add the four-food table to the final report and presentation.
+1. Add the three-food table to the final report and presentation.
 2. Write the final report and prepare the presentation.
