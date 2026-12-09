@@ -24,12 +24,12 @@ import pandas as pd
 import torch
 
 from dataset import LABELS, GpuSet, Stats, load_processed, load_split, rows_for
-from models import build_model, uses_depth
+from models import build_model, head_only_state, uses_depth
 
 
 def parse_args():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", required=True, choices=["A", "B", "Bplus"])
+    ap.add_argument("--model", required=True, choices=["A", "B", "Bplus", "Afrozen", "Dino"])
     ap.add_argument("--setting", required=True, choices=["seen", "unseen"])
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--split", default="splits/fruit.json")
@@ -62,6 +62,15 @@ def predict(model, data, args, amp):
             out.append(model(x).float())
     p = torch.cat(out).cpu().numpy()
     return p * data.stats.label_std + data.stats.label_mean           # back to original units
+
+
+def load_weights(model, state):
+    """Load a checkpoint; frozen-backbone models store only their head."""
+    missing, unexpected = model.load_state_dict(state, strict=False)
+    prefix = getattr(model, "frozen_prefix", "")
+    bad = [k for k in missing if not (prefix and k.startswith(prefix))] + list(unexpected)
+    if bad:
+        raise RuntimeError(f"checkpoint does not match the model: {bad[:5]}")
 
 
 def mae(pred, data):
@@ -102,7 +111,7 @@ def main():
     print(f"train {len(train)}  val {len(val)}  test {len(test)}  depth={use_d}")
 
     model = build_model(args.model, n_out=len(LABELS), pretrained=not args.no_pretrained).to(device)
-    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
+    opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr, weight_decay=args.weight_decay)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs)
     scaler = torch.amp.GradScaler(device.type, enabled=amp)
     loss_fn = torch.nn.L1Loss()
@@ -111,7 +120,7 @@ def main():
     start, best = 0, float("inf")
     if (out / "last.pt").exists():                                   # resume after a cut-off job
         ck = torch.load(out / "last.pt", map_location="cpu", weights_only=False)  # RNG states must stay on CPU
-        model.load_state_dict(ck["model"]); opt.load_state_dict(ck["opt"])
+        load_weights(model, ck["model"]); opt.load_state_dict(ck["opt"])
         sched.load_state_dict(ck["sched"]); scaler.load_state_dict(ck["scaler"])
         gen.set_state(ck["gen"]); torch.set_rng_state(ck["torch_rng"])
         if device.type == "cuda":
@@ -145,9 +154,9 @@ def main():
         val_mae = mae(pv, val)
         if val_loss < best:
             best = val_loss
-            torch.save({"model": model.state_dict(), "epoch": epoch, "val_loss": val_loss}, out / "best.pt.tmp")
+            torch.save({"model": head_only_state(model), "epoch": epoch, "val_loss": val_loss}, out / "best.pt.tmp")
             (out / "best.pt.tmp").replace(out / "best.pt")             # atomic: never leave a half-written file
-        torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
+        torch.save({"model": head_only_state(model), "opt": opt.state_dict(), "sched": sched.state_dict(),
                     "scaler": scaler.state_dict(), "gen": gen.get_state(), "torch_rng": torch.get_rng_state(),
                     "cuda_rng": torch.cuda.get_rng_state_all() if device.type == "cuda" else None,
                     "epoch": epoch, "best": best}, out / "last.pt.tmp")
@@ -160,7 +169,7 @@ def main():
               f"val MAE cal {val_mae[0]:.1f} mass {val_mae[1]:.1f}  ({sec:.0f}s)", flush=True)
 
     ck = torch.load(out / "best.pt", map_location=device, weights_only=False)
-    model.load_state_dict(ck["model"])
+    load_weights(model, ck["model"])
     pt, pv = predict(model, test, args, amp), predict(model, val, args, amp)
     save_predictions(out / "pred_test.csv", pt, test)
     save_predictions(out / "pred_val.csv", pv, val)
