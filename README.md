@@ -2,20 +2,22 @@
 
 CS7150 Deep Learning term project · Na Yin, Xing Zhou
 
-We predict calories, mass, fat, carbs and protein from one overhead photo of a dish, and test whether depth helps a model on foods it never saw in training (held-out category: fruit).
+We predict calories, mass, fat, carbs and protein from one overhead photo of a dish, and test whether depth helps a model on foods it never saw in training (held-out foods: fruit and egg; a third, chicken, is on the `exp4-categories` branch).
 
 - Proposal: [`Proposal_Depth_Unseen_Foods - Na & Xing.pdf`](Proposal_Depth_Unseen_Foods%20-%20Na%20&%20Xing.pdf)
 - Results: [`report/Results_EN.docx`](report/Results_EN.docx)
 
 ## Result
 
-Depth makes the model more accurate, but it does not help it generalize to unseen food.
+Depth helps the model estimate *how much* food is on the plate, but not *what* the food is. On unseen food the extra error comes from what it is, so depth does not close the gap. A few photos of the new food do.
 
 | Model | Calorie error, seen → unseen |
 |---|---|
 | A: photo | 18.4% → 27.4% |
 | B: photo + depth (4th channel) | 18.3% → 29.0% |
 | B+: photo + depth (two-branch fusion) | 16.6% → 26.4% |
+
+Held-out fruit, seed-averaged. Egg and chicken give the same answer on the gap.
 
 ## Project structure
 
@@ -78,13 +80,14 @@ python src/plots.py --runs ../nutriscan/runs
 - **Evaluation:** We measure how much worse each model gets on unseen fruit (the "gap") and whether depth makes the gap smaller. We also split the calorie error into portion (mass) and food type (calories per gram). All results have 95% confidence intervals.
 
 ### 2. Findings
-**Depth makes the model more accurate, but it does not help it handle foods it has never seen.**
+**Depth helps estimate how much food there is, but not what it is, and on unseen food the problem is what it is.**
 1. **Unseen food is harder.** Without fruit in training, calorie error rises by about 9 to 11 points for every model (photo only: 18.4% → 27.4%).
 2. **Depth does not close the gap (RQ1).** Models with depth lose about the same accuracy on unseen fruit as the photo-only model.
 3. **The gap comes from food type (RQ2).** On new food, the model mainly fails to tell calories per gram. This error is about twice the portion error, and depth cannot fix it.
-4. **Depth helps portion size, if fused well.** B+ lowers mass error by about 2 to 3 points on seen and unseen fruit. B (depth as a 4th channel) hurts food recognition instead.
+4. **Depth helps portion size, if fused well.** B+ lowers mass error by about 2 to 3 points on seen and unseen fruit, but this does not reliably lower calorie error. B (depth as a 4th channel) hurts food recognition instead.
 5. **Phase 2 is not needed.** If real depth does not help on unseen food, depth estimated from a photo is unlikely to.
-6. **The findings hold for a second food (egg).** Repeating the experiment with egg as the held-out food gives the same conclusions (see below).
+6. **The findings hold for other foods.** Repeating the experiment with egg gives the same conclusions (see below), and so does chicken (`exp4-categories` branch).
+7. **Seeing the new food helps most.** Adding just 10% of the held-out dishes to training closes 39–55% of the gap, more than depth does (see Follow-up Experiments).
 
 ### 3. Fruit vs. Egg
 Both use the same code and the same calculation. Errors are compared in percent, because egg dishes have about twice the calories of fruit dishes (353 vs. 167 kcal on average).
